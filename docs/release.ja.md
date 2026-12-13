@@ -89,6 +89,10 @@ merman を更新するときは、新しい crate の notice で網羅された 
 
 - 最初の public release を GitHub 上で確認してから、prebuilt Lazy.nvim install path を告知する。
 
+## 0.3.1
+
+Windows のインストーラーで、SHA-256 チェックサムの検証や ZIP の展開に必要なパスが PowerShell に正しく渡らず、インストールに失敗する不具合を修正しました。
+
 ## 0.3.0
 
 local server のセキュリティ強化。session API は起動ごとの token を必須とし、想定外の `Host` header を持つ request を拒否し、image API は画像 file のみを返し、CSP は inline script と remote script を許可しなくなった。plugin と server binary は同時に更新する。PDF export は browser の sandbox を維持し、必要な場合は `pdf_extra_args` に `--no-sandbox` を追加する。あわせて `:MdLiveRestart` 後の状態破損、`:MdLiveStart` の繰り返しによる session 重複、update の順序逆転、`%` を含む画像名の扱いを修正した。Mermaid は merman 0.11.0 で描画し、Mermaid のラベル内の数式は非対応とした（[Upstream tracking](#upstream-tracking) を参照）。Markdown 本文の数式は変わらない。source build は最新の stable Rust toolchain を前提とする。
