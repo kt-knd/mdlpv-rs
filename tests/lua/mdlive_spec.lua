@@ -763,4 +763,79 @@ assert_true(
   "installer did not fall back to the latest release when the tag had no assets"
 )
 
+-- Windows: PowerShell `-Command` ignores trailing args for `$args`, so paths must arrive via env.
+local win_tmp = vim.fn.tempname()
+local win_plugin_dir = win_tmp .. "/plugin"
+local win_hash = string.rep("b", 64)
+local powershell_calls = {}
+vim.fn.mkdir(win_plugin_dir, "p")
+install.detect_asset = function()
+  return "mdlpv-rs-windows-x86_64.zip", "windows"
+end
+vim.fn.executable = function(name)
+  return (name == "curl" or name == "powershell") and 1 or 0
+end
+vim.system = function(args, opts)
+  local result = { code = 0, stdout = "", stderr = "" }
+  if args[1] == "curl" then
+    local output_path = args[#args - 1]
+    if args[#args]:match("/SHA256SUMS$") then
+      vim.fn.writefile({ win_hash .. "  mdlpv-rs-windows-x86_64.zip" }, output_path)
+    else
+      vim.fn.writefile({ "archive" }, output_path)
+    end
+  elseif args[1] == "powershell" then
+    table.insert(powershell_calls, { args = args, env = opts and opts.env or {} })
+    local script = args[#args]
+    if script:match("Get%-FileHash") then
+      result.stdout = win_hash .. "\r\n"
+    elseif script:match("Expand%-Archive") then
+      local dest = opts.env.MDLPV_DEST
+      vim.fn.mkdir(dest .. "/mdlpv-rs", "p")
+      vim.fn.writefile({ "windows binary" }, dest .. "/mdlpv-rs/mdlpv-rs.exe")
+    end
+  else
+    error("unexpected installer command: " .. table.concat(args, " "))
+  end
+  return {
+    wait = function()
+      return result
+    end,
+  }
+end
+
+local win_ok, win_binary = pcall(function()
+  return install.install({ dir = win_plugin_dir })
+end)
+vim.system = original_system
+vim.fn.executable = original_executable
+install.detect_asset = original_detect_asset
+local win_binary_readable = win_ok and vim.fn.filereadable(win_binary) or 0
+vim.fn.delete(win_tmp, "rf")
+assert_true(win_ok, win_binary)
+assert_true(win_binary == win_plugin_dir .. "/mdlpv-rs.exe", "Windows installer returned wrong binary path")
+assert_true(win_binary_readable == 1, "Windows installer did not copy binary")
+assert_true(#powershell_calls == 2, "Windows installer did not use PowerShell for checksum and extract")
+for _, call in ipairs(powershell_calls) do
+  assert_true(call.args[#call.args - 1] == "-Command", "PowerShell script must be the last argument")
+  assert_true(not call.args[#call.args]:match("%$args"), "PowerShell script must not rely on $args")
+  assert_true(
+    call.args[#call.args]:find("-LiteralPath $env:MDLPV_ARCHIVE", 1, true) ~= nil,
+    "PowerShell script must read the archive path from MDLPV_ARCHIVE"
+  )
+  assert_true(
+    type(call.env.MDLPV_ARCHIVE) == "string" and call.env.MDLPV_ARCHIVE:match("mdlpv%-rs%-windows%-x86_64%.zip$"),
+    "PowerShell did not receive the archive path via env"
+  )
+end
+local extract_args = powershell_calls[2].args
+assert_true(
+  extract_args[#extract_args]:find("-DestinationPath $env:MDLPV_DEST", 1, true) ~= nil,
+  "Expand-Archive must read the destination from MDLPV_DEST"
+)
+assert_true(
+  type(powershell_calls[2].env.MDLPV_DEST) == "string" and powershell_calls[2].env.MDLPV_DEST:match("/extract$"),
+  "PowerShell did not receive the extract directory via env"
+)
+
 vim.cmd("quitall!")

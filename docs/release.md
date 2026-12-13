@@ -89,6 +89,10 @@ When upgrading merman, drop a supplemental file once the new crate notices cover
 
 - Verify the first public release on GitHub before announcing the prebuilt Lazy.nvim install path.
 
+## 0.3.1
+
+Fixed a Windows installer issue that could prevent PowerShell from receiving the paths needed to verify the SHA-256 checksum and extract the ZIP archive.
+
 ## 0.3.0
 
 Security hardening for the local server. Session API calls require a per-launch token, requests with unexpected `Host` headers are rejected, the image API serves only image files, and the CSP no longer allows inline or remote scripts. Update the plugin and server binary together. PDF export keeps the browser sandbox; add `--no-sandbox` to `pdf_extra_args` if needed. Also fixes stale state after `:MdLiveRestart`, duplicate sessions from repeated `:MdLiveStart`, out-of-order updates, and image names containing `%`. Mermaid now renders with merman 0.11.0; math inside Mermaid labels is no longer supported (see [Upstream Tracking](#upstream-tracking)), while Markdown body math is unchanged. Source builds use the latest stable Rust toolchain.

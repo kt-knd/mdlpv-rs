@@ -45,7 +45,7 @@ end
 
 local function run(args, opts)
   opts = opts or {}
-  local result = vim.system(args, { text = true, cwd = opts.cwd }):wait()
+  local result = vim.system(args, { text = true, cwd = opts.cwd, env = opts.env }):wait()
   if result.code ~= 0 then
     local output = vim.trim((result.stderr or "") .. "\n" .. (result.stdout or ""))
     error((opts.label or args[1]) .. " failed: " .. output)
@@ -86,18 +86,31 @@ local function parse_checksums(lines)
   return checksums
 end
 
+local function powershell()
+  return executable("powershell") and "powershell" or (executable("pwsh") and "pwsh" or nil)
+end
+
+-- `-Command` joins trailing arguments into the script, so `$args` stays empty: pass paths via env.
+local function run_powershell(shell, script, env, label)
+  return run({ shell, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " .. script }, {
+    env = env,
+    label = label,
+  })
+end
+
 local function checksum_with_powershell(path)
-  local shell = executable("powershell") and "powershell" or (executable("pwsh") and "pwsh" or nil)
+  local shell = powershell()
   if not shell then
     return nil
   end
-  return vim.trim(run({
-    shell,
-    "-NoProfile",
-    "-Command",
-    "(Get-FileHash -Algorithm SHA256 -Path $args[0]).Hash.ToLowerInvariant()",
-    path,
-  }, { label = "checksum" }))
+  return vim.trim(
+    run_powershell(
+      shell,
+      "(Get-FileHash -Algorithm SHA256 -LiteralPath $env:MDLPV_ARCHIVE).Hash.ToLowerInvariant()",
+      { MDLPV_ARCHIVE = path },
+      "checksum"
+    )
+  )
 end
 
 local function checksum(path)
@@ -119,26 +132,14 @@ end
 local function extract(archive_path, extract_dir, os_name)
   vim.fn.mkdir(extract_dir, "p")
   if archive_path:match("%.zip$") then
-    if os_name == "windows" and executable("powershell") then
-      run({
-        "powershell",
-        "-NoProfile",
-        "-Command",
-        "Expand-Archive -LiteralPath $args[0] -DestinationPath $args[1] -Force",
-        archive_path,
-        extract_dir,
-      }, { label = "extract" })
-      return
-    end
-    if os_name == "windows" and executable("pwsh") then
-      run({
-        "pwsh",
-        "-NoProfile",
-        "-Command",
-        "Expand-Archive -LiteralPath $args[0] -DestinationPath $args[1] -Force",
-        archive_path,
-        extract_dir,
-      }, { label = "extract" })
+    local shell = os_name == "windows" and powershell()
+    if shell then
+      run_powershell(
+        shell,
+        "Expand-Archive -LiteralPath $env:MDLPV_ARCHIVE -DestinationPath $env:MDLPV_DEST -Force",
+        { MDLPV_ARCHIVE = archive_path, MDLPV_DEST = extract_dir },
+        "extract"
+      )
       return
     end
     if executable("unzip") then
