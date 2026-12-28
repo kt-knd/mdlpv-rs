@@ -1,6 +1,6 @@
 [package]
 name = "mdlpv-rs"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 description = "Neovim Markdown live preview powered by a small Rust localhost server"
 license = "MIT"
@@ -9,7 +9,7 @@ readme = "README.md"
 
 [dependencies]
 anyhow = "1"
-ammonia = "4.2.5"
+ammonia = "4.2.7"
 axum = "0.8"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
