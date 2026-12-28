@@ -476,6 +476,9 @@ function M.stop(cb, opts)
     end
   end
 
+  -- libuv timers count from the cached loop time; refresh it so earlier blocking work
+  -- (e.g. a slow fsync) does not shorten the timeout.
+  vim.loop.update_time()
   timeout:start(200, 0, function()
     vim.schedule(stop_server_once)
   end)
