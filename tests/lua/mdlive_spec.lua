@@ -479,6 +479,8 @@ assert_true(pdf_call.args[#pdf_call.args]:match("/api/export/") ~= nil, "PDF exp
 
 local creates_before_restart = count_session_creates()
 delay_session_delete = true
+-- Blocking work just before stop must not shorten its session DELETE timeout.
+vim.loop.sleep(180)
 mdlive.restart()
 wait_for(function()
   return delayed_delete_exit ~= nil
